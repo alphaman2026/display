@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>전광판</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@900&family=Black+Han+Sans&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --amber: #ff8c00;
+    --amber-bright: #ffb347;
+    --amber-hot: #fff0a0;
+    --amber-dim: #3a1c00;
+    --amber-glow: rgba(255,140,0,0.6);
+    --bg: #050300;
+    --dot-off: #1a0d00;
+    --dot-on: #ff9500;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  html, body {
+    width:100%; height:100%;
+    background: var(--bg);
+    overflow: hidden;
+    font-family: 'Black Han Sans', 'Noto Sans KR', sans-serif;
+  }
+
+  /* ── 전체 보드 프레임 ── */
+  .board-frame {
+    position: fixed; inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 50%, #1a0800 0%, #050300 70%);
+  }
+
+  /* 스캔라인 오버레이 */
+  .board-frame::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 3px,
+      rgba(0,0,0,0.25) 3px,
+      rgba(0,0,0,0.25) 4px
+    );
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  /* 비네트 */
+  .board-frame::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse 100% 100% at 50% 50%,
+      transparent 50%, rgba(0,0,0,0.8) 100%);
+    pointer-events: none;
+    z-index: 99;
+  }
+
+  /* ── 전광판 케이스 ── */
+  .sign-housing {
+    position: relative;
+    width: min(1100px, 96vw);
+    background: #0e0804;
+    border: 3px solid #2a1800;
+    border-radius: 8px;
+    box-shadow:
+      0 0 0 1px #ff8c0022,
+      0 0 40px rgba(255,140,0,0.08),
+      inset 0 0 30px rgba(0,0,0,0.6),
+      0 20px 60px rgba(0,0,0,0.9);
+    padding: 28px 32px 24px;
+    overflow: hidden;
+  }
+
+  /* 볼트 장식 */
+  .bolt {
+    position: absolute;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #3a2a10, #1a0e00);
+    border: 1px solid #2a1800;
+    box-shadow: inset 0 1px 2px rgba(255,200,100,0.1);
+  }
+  .bolt.tl { top:10px; left:14px; }
+  .bolt.tr { top:10px; right:14px; }
+  .bolt.bl { bottom:10px; left:14px; }
+  .bolt.br { bottom:10px; right:14px; }
+
+  /* ── 상단 헤더 바 ── */
+  .header-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+    padding: 0 4px;
+  }
+
+  .header-label {
+    font-size: clamp(0.55rem, 1.2vw, 0.7rem);
+    letter-spacing: 4px;
+    color: #ff8c0066;
+    text-transform: uppercase;
+    font-family: 'Courier New', monospace;
+  }
+
+  /* LED 상태 표시등 */
+  .status-lights {
+    display: flex; gap: 8px; align-items: center;
+  }
+  .led-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+  }
+  .led-dot.red {
+    background: #cc2200;
+    box-shadow: 0 0 6px #cc2200;
+    animation: ledBlink 1.8s ease-in-out infinite;
+  }
+  .led-dot.yellow {
+    background: #cc8800;
+    box-shadow: 0 0 6px #cc8800;
+    animation: ledBlink 1.8s ease-in-out infinite 0.6s;
+  }
+  .led-dot.green {
+    background: #00aa44;
+    box-shadow: 0 0 8px #00cc55;
+    animation: ledBlink 1.8s ease-in-out infinite 1.2s;
+  }
+  @keyframes ledBlink {
+    0%,100% { opacity:1; } 50% { opacity:0.3; }
+  }
+
+  /* ── 도트 매트릭스 배경 힌트 ── */
+  .dot-grid {
+    position: absolute; inset: 0;
+    background-image:
+      radial-gradient(circle, var(--dot-off) 1px, transparent 1px);
+    background-size: 6px 6px;
+    opacity: 0.6;
+    pointer-events: none;
+  }
+
+  /* ── 메인 텍스트 영역 ── */
+  .display-area {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+  }
+
+  /* ── 마퀴 띠 ── */
+  .marquee-strip {
+    width: 100%;
+    overflow: hidden;
+    background: #0a0500;
+    border: 1px solid #1f0e00;
+    border-radius: 3px;
+    padding: 6px 0;
+    margin-bottom: 20px;
+    position: relative;
+  }
+  .marquee-strip::before, .marquee-strip::after {
+    content: '';
+    position: absolute;
+    top:0; bottom:0; width: 40px;
+    z-index: 2;
+  }
+  .marquee-strip::before { left:0; background: linear-gradient(to right, #0a0500, transparent); }
+  .marquee-strip::after { right:0; background: linear-gradient(to left, #0a0500, transparent); }
+
+  .marquee-inner {
+    display: inline-flex;
+    white-space: nowrap;
+    animation: marqueeScroll 18s linear infinite;
+    font-family: 'Courier New', monospace;
+    font-size: clamp(0.5rem, 1.1vw, 0.65rem);
+    letter-spacing: 3px;
+    color: var(--amber);
+    text-shadow: 0 0 8px var(--amber-glow);
+  }
+  @keyframes marqueeScroll {
+    from { transform: translateX(100vw); }
+    to   { transform: translateX(-100%); }
+  }
+
+  /* ── 날짜/시간 줄 ── */
+  .datetime-row {
+    display: flex;
+    justify-content: center;
+    gap: clamp(16px, 4vw, 48px);
+    margin-bottom: 24px;
+  }
+
+  .dt-block {
+    text-align: center;
+    opacity: 0;
+    animation: fadeInUp 0.6s ease-out forwards;
+  }
+  .dt-block:nth-child(1) { animation-delay: 0.2s; }
+  .dt-block:nth-child(2) { animation-delay: 0.4s; }
+  .dt-block:nth-child(3) { animation-delay: 0.6s; }
+
+  .dt-label {
+    font-family: 'Courier New', monospace;
+    font-size: clamp(0.45rem, 0.9vw, 0.58rem);
+    letter-spacing: 3px;
+    color: #ff8c0055;
+    margin-bottom: 3px;
+    text-transform: uppercase;
+  }
+  .dt-value {
+    font-family: 'Courier New', monospace;
+    font-size: clamp(1rem, 2.5vw, 1.5rem);
+    font-weight: 900;
+    color: var(--amber);
+    text-shadow:
+      0 0 10px var(--amber-glow),
+      0 0 25px rgba(255,140,0,0.3);
+    letter-spacing: 2px;
+    transition: all 0.1s;
+  }
+  .dt-value.tick { color: var(--amber-hot); text-shadow: 0 0 20px white, 0 0 40px var(--amber-glow); }
+
+  /* 구분선 */
+  .divider {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 28px;
+  }
+  .divider-line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(to right, transparent, var(--amber-dim), var(--amber), var(--amber-dim), transparent);
+    box-shadow: 0 0 6px rgba(255,140,0,0.2);
+  }
+  .divider-diamond {
+    width: 6px; height: 6px;
+    background: var(--amber);
+    transform: rotate(45deg);
+    box-shadow: 0 0 8px var(--amber-glow);
+  }
+
+  /* ── 메인 문구 ── */
+  .main-message {
+    position: relative;
+    margin-bottom: 28px;
+  }
+
+  /* 브레인 스캔 효과 라인 */
+  .scan-line {
+    position: absolute;
+    left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(to right,
+      transparent 0%, var(--amber-hot) 40%, white 50%, var(--amber-hot) 60%, transparent 100%);
+    opacity: 0;
+    animation: scanDown 4s ease-in-out infinite 1s;
+    z-index: 10;
+    box-shadow: 0 0 15px white, 0 0 30px var(--amber);
+  }
+  @keyframes scanDown {
+    0%   { top: 0%; opacity: 0; }
+    5%   { opacity: 0.8; }
+    95%  { opacity: 0.8; }
+    100% { top: 100%; opacity: 0; }
+  }
+
+  .text-line {
+    display: block;
+    line-height: 1.05;
+    opacity: 0;
+    position: relative;
+  }
+  .text-line-1 {
+    font-size: clamp(3.5rem, 10vw, 8rem);
+    font-weight: 900;
+    letter-spacing: clamp(4px, 1.5vw, 16px);
+    color: var(--amber);
+    text-shadow:
+      0 0 20px var(--amber-glow),
+      0 0 50px rgba(255,140,0,0.4),
+      0 0 100px rgba(255,140,0,0.15);
+    animation: textReveal 0.8s cubic-bezier(0.23,1,0.32,1) 0.6s forwards,
+               textFlicker 8s ease-in-out 2s infinite;
+  }
+  .text-line-2 {
+    font-size: clamp(2.5rem, 7.5vw, 6.2rem);
+    font-weight: 900;
+    letter-spacing: clamp(6px, 2vw, 24px);
+    color: var(--amber-bright);
+    text-shadow:
+      0 0 15px var(--amber-glow),
+      0 0 40px rgba(255,140,0,0.35),
+      0 0 80px rgba(255,140,0,0.12);
+    animation: textReveal 0.8s cubic-bezier(0.23,1,0.32,1) 0.9s forwards,
+               textFlicker 8s ease-in-out 2.5s infinite;
+  }
+  .text-line-3 {
+    font-size: clamp(3.2rem, 9.5vw, 7.5rem);
+    font-weight: 900;
+    letter-spacing: clamp(5px, 1.8vw, 20px);
+    color: var(--amber-hot);
+    text-shadow:
+      0 0 25px white,
+      0 0 50px var(--amber-glow),
+      0 0 100px rgba(255,140,0,0.5),
+      0 0 150px rgba(255,140,0,0.2);
+    animation: textReveal 0.8s cubic-bezier(0.23,1,0.32,1) 1.2s forwards,
+               textPulse 3s ease-in-out 2s infinite;
+  }
+
+  @keyframes textReveal {
+    from { opacity:0; transform: scaleX(1.05); filter: blur(8px); }
+    to   { opacity:1; transform: scaleX(1); filter: blur(0); }
+  }
+  @keyframes textFlicker {
+    0%,100% { opacity:1; }
+    92% { opacity:1; }
+    93% { opacity:0.7; }
+    94% { opacity:1; }
+    96% { opacity:0.8; }
+    97% { opacity:1; }
+  }
+  @keyframes textPulse {
+    0%,100% { text-shadow: 0 0 25px white, 0 0 50px var(--amber-glow), 0 0 100px rgba(255,140,0,0.5); }
+    50% { text-shadow: 0 0 40px white, 0 0 80px var(--amber-glow), 0 0 160px rgba(255,140,0,0.7), 0 0 240px rgba(255,140,0,0.3); }
+  }
+
+  @keyframes fadeInUp {
+    from { opacity:0; transform: translateY(12px); }
+    to   { opacity:1; transform: translateY(0); }
+  }
+
+  /* ── 하단 정보 바 ── */
+  .info-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 16px;
+    border-top: 1px solid #1f0e00;
+    opacity: 0;
+    animation: fadeInUp 0.5s ease-out 1.8s forwards;
+  }
+
+  .info-segment {
+    display: flex; align-items: center; gap: 8px;
+    font-family: 'Courier New', monospace;
+    font-size: clamp(0.5rem, 1vw, 0.65rem);
+    letter-spacing: 2px;
+    color: #ff8c0055;
+  }
+  .info-segment .dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--amber);
+    box-shadow: 0 0 6px var(--amber-glow);
+    animation: dotPulse 2s ease-in-out infinite;
+  }
+  @keyframes dotPulse { 0%,100%{opacity:1;} 50%{opacity:0.2;} }
+
+  /* 픽셀 카운터 애니메이션 */
+  .pixel-count {
+    font-family: 'Courier New', monospace;
+    font-size: clamp(0.45rem, 0.9vw, 0.58rem);
+    color: #ff8c0033;
+    letter-spacing: 1px;
+    animation: countUp 2s steps(20) 0.5s forwards;
+  }
+
+  /* ── 배경 글로우 후광 ── */
+  .glow-backdrop {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 70%; height: 60%;
+    background: radial-gradient(ellipse, rgba(255,140,0,0.06) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+    animation: glowBreath 4s ease-in-out infinite 1.5s;
+  }
+  @keyframes glowBreath {
+    0%,100% { opacity:0.5; transform: translate(-50%,-50%) scale(1); }
+    50% { opacity:1; transform: translate(-50%,-50%) scale(1.1); }
+  }
+
+  /* ── 전원 ON 진입 효과 ── */
+  .power-flash {
+    position: fixed; inset:0;
+    background: white;
+    z-index: 200;
+    animation: powerOn 0.4s ease-out forwards;
+    pointer-events: none;
+  }
+  @keyframes powerOn {
+    0% { opacity:0.9; }
+    30% { opacity:0.4; }
+    100% { opacity:0; display:none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="power-flash"></div>
+
+<div class="board-frame">
+  <div class="sign-housing">
+    <div class="dot-grid"></div>
+    <div class="glow-backdrop"></div>
+
+    <!-- 볼트 -->
+    <div class="bolt tl"></div>
+    <div class="bolt tr"></div>
+    <div class="bolt bl"></div>
+    <div class="bolt br"></div>
+
+    <!-- 헤더 바 -->
+    <div class="header-bar">
+      <span class="header-label">NOTICE BOARD · SYSTEM ACTIVE</span>
+      <div class="status-lights">
+        <div class="led-dot red"></div>
+        <div class="led-dot yellow"></div>
+        <div class="led-dot green"></div>
+      </div>
+    </div>
+
+    <!-- 마퀴 -->
+    <div class="marquee-strip">
+      <div class="marquee-inner" id="marqueeText">
+        ◆ 영업2그룹 오늘 석식 안내 ◆ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+        SALES GROUP 2 — DINNER NOTICE TODAY &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+        ◆ 영업2그룹 오늘 석식 안내 ◆ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+        SALES GROUP 2 — DINNER NOTICE TODAY &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+      </div>
+    </div>
+
+    <!-- 날짜/시간 -->
+    <div class="datetime-row">
+      <div class="dt-block">
+        <div class="dt-label">DATE</div>
+        <div class="dt-value" id="dateVal">----.--.--</div>
+      </div>
+      <div class="dt-block">
+        <div class="dt-label">DAY</div>
+        <div class="dt-value" id="dayVal">---</div>
+      </div>
+      <div class="dt-block">
+        <div class="dt-label">TIME</div>
+        <div class="dt-value" id="timeVal">--:--:--</div>
+      </div>
+    </div>
+
+    <!-- 구분선 -->
+    <div class="divider">
+      <div class="divider-line"></div>
+      <div class="divider-diamond"></div>
+      <div class="divider-line"></div>
+    </div>
+
+    <!-- 메인 메시지 -->
+    <div class="display-area">
+      <div class="main-message">
+        <div class="scan-line"></div>
+        <span class="text-line text-line-1">영업2그룹</span>
+        <span class="text-line text-line-2">오 &nbsp; 늘</span>
+        <span class="text-line text-line-3">석 &nbsp;&nbsp; 식</span>
+      </div>
+    </div>
+
+    <!-- 구분선 -->
+    <div class="divider">
+      <div class="divider-line"></div>
+      <div class="divider-diamond"></div>
+      <div class="divider-line"></div>
+    </div>
+
+    <!-- 하단 정보 -->
+    <div class="info-bar">
+      <div class="info-segment">
+        <div class="dot"></div>
+        <span>SALES DIVISION 2</span>
+      </div>
+      <div class="info-segment">
+        <span id="dinnerCountdown">DINNER TIME</span>
+        <div class="dot" style="animation-delay:0.5s"></div>
+      </div>
+      <div class="info-segment">
+        <div class="dot" style="animation-delay:1s"></div>
+        <span>NOTICE LIVE</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const DAYS = ['일','월','화','수','목','금','토'];
+  const DAYS_EN = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+
+  function pad(n) { return String(n).padStart(2,'0'); }
+
+  function updateClock() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = pad(now.getMonth()+1);
+    const d = pad(now.getDate());
+    const day = DAYS_EN[now.getDay()] + ' · ' + DAYS[now.getDay()];
+    const h = pad(now.getHours());
+    const mi = pad(now.getMinutes());
+    const s = pad(now.getSeconds());
+
+    document.getElementById('dateVal').textContent = `${y}.${m}.${d}`;
+    document.getElementById('dayVal').textContent = day;
+
+    const timeEl = document.getElementById('timeVal');
+    timeEl.textContent = `${h}:${mi}:${s}`;
+    // tick flash every second
+    timeEl.classList.add('tick');
+    setTimeout(() => timeEl.classList.remove('tick'), 120);
+
+    // Dinner countdown
+    const dinnerHour = 18; // 18:00 석식
+    const dinnerTime = new Date(now);
+    dinnerTime.setHours(dinnerHour, 0, 0, 0);
+    if (now >= dinnerTime) dinnerTime.setDate(dinnerTime.getDate()+1);
+    const diff = dinnerTime - now;
+    const dh = Math.floor(diff / 3600000);
+    const dm = Math.floor((diff % 3600000) / 60000);
+    const ds = Math.floor((diff % 60000) / 1000);
+    const cdEl = document.getElementById('dinnerCountdown');
+    if (dh === 0 && dm < 60) {
+      cdEl.textContent = `D-${pad(dh)}:${pad(dm)}:${pad(ds)}`;
+    } else {
+      cdEl.textContent = `DINNER ${pad(dh)}H ${pad(dm)}M`;
+    }
+  }
+
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  // 클릭으로 전체화면
+  document.body.addEventListener('click', () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(()=>{});
+    } else {
+      document.exitFullscreen();
+    }
+  });
+</script>
+</body>
+</html>
